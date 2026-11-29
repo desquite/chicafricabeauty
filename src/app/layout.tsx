@@ -14,6 +14,8 @@ export const metadata: Metadata = {
     icon: "/icon-192.png",
     apple: "/apple-touch-icon.png",
   },
+  // Vérification du domaine dans le gestionnaire d'entreprise Meta.
+  other: { "facebook-domain-verification": "wuzo49k6hdb6paupi6pqatem48fye2" },
 };
 
 export const viewport: Viewport = {
