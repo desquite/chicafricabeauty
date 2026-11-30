@@ -115,6 +115,17 @@ async function envoyerSeul(
     .maybeSingle<{ id: string }>();
   if (plusRecent?.id !== pour) return { ok: true, detail: "brouillon prêt (conversation avancée, rien envoyé)" };
 
+  // Plusieurs messages d'un coup (photos, vidéos) lancent plusieurs rédactions
+  // qui visent toutes le dernier : une seule réponse part. La mise à jour
+  // conditionnelle est atomique, la première à passer garde la main.
+  const { data: reserve } = await admin
+    .from("conversations")
+    .update({ assistant_envoye_pour: pour })
+    .eq("id", conversationId)
+    .or(`assistant_envoye_pour.is.null,assistant_envoye_pour.neq.${pour}`)
+    .select("id");
+  if (!reserve?.length) return { ok: true, detail: "brouillon prêt (réponse déjà partie pour ce message)" };
+
   const texte = p.reponse.trim();
   const r = await envoyerDansConversation(conv, texte, { parAssistant: true });
   if (!r.ok) return { ok: true, detail: `brouillon prêt, envoi automatique échoué : ${r.erreur}` };

@@ -15,6 +15,20 @@ import { nomChaleureux } from "@/lib/types";
 
 const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const h = (t: string) => `${Number(t.slice(0, 2))}h${t.slice(3, 5)}`;
+
+/** « 7h00, 7h30, 8h00, 10h00 » devient « de 7h00 à 8h00 (toutes les 30 min), 10h00 ». */
+export function plages(creneaux: string[]) {
+  const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const morceaux: string[][] = [];
+  for (const c of creneaux) {
+    const courant = morceaux[morceaux.length - 1];
+    if (courant && min(c) - min(courant[courant.length - 1]) === 30) courant.push(c);
+    else morceaux.push([c]);
+  }
+  return morceaux
+    .map((m) => (m.length >= 3 ? `de ${h(m[0])} à ${h(m[m.length - 1])} (toutes les 30 min)` : m.map(h).join(", ")))
+    .join(", ");
+}
 const f = (n: number) => `${n.toLocaleString("fr-FR")} F`;
 const jourLong = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -111,17 +125,28 @@ export async function contexteEnDirect(clienteId: string | null, maintenant = ne
     lignes.push(`- ${p.nom} (${p.categorie ?? "divers"}) : ${prix}, ${dispo}, lien ${site}/boutique/produit/${p.id}${texte ? `. ${texte}` : ""}`);
   }
 
-  // Créneaux libres des 7 prochains jours, pour un soin d'1 h et un soin
-  // d'1 h 30 : de quoi proposer des heures sans tout recalculer par soin.
-  lignes.push("", "CRÉNEAUX LIBRES (7 prochains jours)");
-  for (const duree of [60, 90]) {
-    const soin = (soins ?? []).find((s) => s.en_ligne && s.duree_std === duree);
-    if (!soin) continue;
-    const jours = ((await creneauxLibres(soin.id).catch(() => null)) ?? []).slice(0, 8);
-    lignes.push(`Pour un soin de ${duree === 60 ? "1 h" : "1 h 30"} (ex. ${soin.libelle_public || soin.libelle}) :`);
-    const avec = jours.filter((j) => j.creneaux.length);
-    if (!avec.length) lignes.push("- aucun créneau libre");
-    for (const j of avec) lignes.push(`- ${jourLong(j.date)} : ${j.creneaux.slice(0, 8).map(h).join(", ")}`);
+  // Créneaux libres des 7 prochains jours, calculés comme la page de
+  // réservation, pour chaque durée de soin réservable en ligne : un soin de
+  // 80 min n'a pas les mêmes heures qu'un soin d'1 h. Les durées aux mêmes
+  // heures sont regroupées, et les heures qui se suivent sont écrites en
+  // plages, pour tout donner sans alourdir.
+  lignes.push(
+    "",
+    "CRÉNEAUX LIBRES (7 prochains jours, heures de début possibles, mêmes que la page de réservation ; prendre la liste de la durée du soin demandé)",
+  );
+  const durees = [...new Set((soins ?? []).filter((s) => s.en_ligne && s.duree_std).map((s) => s.duree_std as number))].sort((a, b) => a - b);
+  const calculs = await Promise.all(
+    durees.map(async (duree) => {
+      const soin = (soins ?? []).find((s) => s.en_ligne && s.duree_std === duree)!;
+      const jours = ((await creneauxLibres(soin.id).catch(() => null)) ?? []).slice(0, 7).filter((j) => j.creneaux.length);
+      const texte = jours.length ? jours.map((j) => `- ${jourLong(j.date)} : ${plages(j.creneaux)}`).join("\n") : "- aucun créneau libre";
+      return { duree, texte };
+    }),
+  );
+  const groupes = new Map<string, number[]>();
+  for (const c of calculs) groupes.set(c.texte, [...(groupes.get(c.texte) ?? []), c.duree]);
+  for (const [texte, ds] of groupes) {
+    lignes.push(`Pour un soin de ${ds.map((d) => `${d} min`).join(", ")} :`, texte);
   }
 
   lignes.push("", "LA CLIENTE");
