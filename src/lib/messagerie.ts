@@ -150,6 +150,30 @@ export function lireEntrant(r: ResultatInfobip): { type: TypeMessage; texte: str
   return { type: "autre", texte: m.text ?? m.caption ?? null, media: m.url ?? null };
 }
 
+type Referral = { headline?: string; body?: string; sourceUrl?: string; source_url?: string; sourceType?: string; source_type?: string };
+
+/**
+ * Message envoyé depuis une publicité « Click to WhatsApp » ou une story : la
+ * référence de la publicité accompagne le message. Infobip ne documente pas
+ * clairement où elle se trouve : on la cherche aux emplacements possibles.
+ * Rend « [Venue d'une publicité : titre — texte — lien] », ou null.
+ */
+export function originePublicite(r: ResultatInfobip): string | null {
+  const brut = r as unknown as { referral?: Referral; context?: { referral?: Referral }; message?: { referral?: Referral; context?: { referral?: Referral } } };
+  const ref = brut.message?.referral ?? brut.referral ?? brut.message?.context?.referral ?? brut.context?.referral;
+  const texte = (r.message?.text ?? "").toLowerCase();
+  const messageTout = /en savoir plus à ce sujet|more info on this/.test(texte);
+  if (!ref) {
+    // Pour apprendre où Infobip la range : les clés seules, jamais les valeurs.
+    if (messageTout) console.info(`Infobip, message de publicité sans référence trouvée. Clés : ${Object.keys(r).join(",")} | message : ${Object.keys(r.message ?? {}).join(",")}`);
+    return null;
+  }
+  const lien = ref.sourceUrl ?? ref.source_url;
+  const morceaux = [ref.headline, ref.body?.slice(0, 300), lien].map((x) => x?.trim()).filter(Boolean);
+  const genre = (ref.sourceType ?? ref.source_type ?? "").toLowerCase() === "post" ? "une publication" : "une publicité";
+  return `[Venue d'${genre} : ${morceaux.join(" — ") || "sans détail"}]`;
+}
+
 /**
  * Enregistre un message reçu ; un même message reçu deux fois ne compte
  * qu'une. Rend la conversation concernée, ou null si rien de neuf.
@@ -158,7 +182,10 @@ export async function enregistrerEntrant(r: ResultatInfobip): Promise<string | n
   if (!r.from) return null;
   const admin = createAdminClient();
   const conversationId = await conversationPour(r.from, r.contact?.name?.trim() || null);
-  const { type, texte, media } = lireEntrant(r);
+  const lu = lireEntrant(r);
+  const pub = originePublicite(r);
+  const { type, media } = lu;
+  const texte = pub ? [lu.texte, pub].filter(Boolean).join("\n\n") : lu.texte;
   const quand = r.receivedAt ? new Date(r.receivedAt).toISOString() : new Date().toISOString();
 
   const { error } = await admin.from("messages").insert({

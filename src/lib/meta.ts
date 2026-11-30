@@ -135,6 +135,10 @@ export type EvenementMeta = {
     is_deleted?: boolean;
     is_unsupported?: boolean;
     attachments?: { type?: string; payload?: { url?: string; title?: string } }[];
+    /** Réponse à une story Instagram. */
+    reply_to?: { mid?: string; story?: { url?: string; id?: string } };
+    /** Message venu d'une publicité « Envoyer un message ». */
+    referral?: { source?: string; ad_id?: string; ads_context_data?: { ad_title?: string; post_id?: string } };
   };
   postback?: { mid?: string; title?: string; payload?: string };
 };
@@ -145,10 +149,19 @@ export function lireEvenementMeta(e: EvenementMeta): { metaId: string; type: Typ
   const m = e.message;
   // Les « échos » sont nos propres envois, déjà dans la conversation.
   if (!m?.mid || m.is_echo || m.is_deleted) return null;
+  // D'où vient le message : une story, une publicité. Noté dans le texte, pour
+  // la gérante comme pour l'assistant, qui sait alors de quoi on parle.
+  const origine = [
+    m.reply_to?.story ? `[Réponse à une story : ${m.reply_to.story.url ?? "story de l'institut"}]` : null,
+    m.referral ? `[Venue d'une publicité : ${m.referral.ads_context_data?.ad_title ?? m.referral.ad_id ?? "publicité de l'institut"}]` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const avecOrigine = (t: string | null) => (origine ? [t, origine].filter(Boolean).join("\n\n") : t);
   const piece = m.attachments?.[0];
   if (!piece) {
-    if (m.text) return { metaId: m.mid, type: "texte", texte: m.text, media: null };
-    return { metaId: m.mid, type: "autre", texte: null, media: null };
+    if (m.text) return { metaId: m.mid, type: "texte", texte: avecOrigine(m.text), media: null };
+    return { metaId: m.mid, type: origine ? "texte" : "autre", texte: avecOrigine(null), media: null };
   }
   const types: Record<string, TypeMessage> = {
     image: "image",
@@ -165,7 +178,7 @@ export function lireEvenementMeta(e: EvenementMeta): { metaId: string; type: Typ
   return {
     metaId: m.mid,
     type: types[piece.type ?? ""] ?? "autre",
-    texte: m.text ?? piece.payload?.title ?? null,
+    texte: avecOrigine(m.text ?? piece.payload?.title ?? null),
     media: piece.payload?.url ?? null,
   };
 }
