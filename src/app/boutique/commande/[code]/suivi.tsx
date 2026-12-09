@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import type { Commande } from "@/lib/boutique";
 import { prix, titre } from "../../elements";
 import { usePanier } from "../../panier-etat";
+import PayerCommande from "./payer";
 
 const OPERATEURS: Record<string, string> = {
   wave: "Wave",
@@ -32,21 +33,23 @@ function Etape({ n, fait, titre: t, texte }: { n: number; fait: boolean; titre: 
   );
 }
 
-export default function Suivi({ commande: c }: { commande: Commande }) {
+export default function Suivi({ commande: c, ussdOrange }: { commande: Commande; ussdOrange: string | null }) {
   const { vider } = usePanier();
   const router = useRouter();
   const payee = Boolean(c.payee_le) && c.statut !== "annulee";
   const attente = c.statut === "en_attente";
 
-  // Payée : le panier a servi. En attente : on relit toutes les 4 secondes,
-  // le temps que l'opérateur confirme.
+  // Payée : le panier a servi. Une ancienne commande Jèko en attente se
+  // relit toutes les 4 secondes ; les nouvelles suivent leur paiement
+  // AfribaPay dans PayerCommande.
+  const ancienneJeko = attente && Boolean(c.jeko_id);
   useEffect(() => {
     if (payee) vider();
-    if (!attente) return;
+    if (!ancienneJeko) return;
     const t = setInterval(() => router.refresh(), 4000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payee, attente]);
+  }, [payee, ancienneJeko]);
 
   const prenom = c.nom.split(" ")[0];
   const etape = { payee: 1, expediee: 2, livree: 3 }[c.statut as "payee" | "expediee" | "livree"] ?? 0;
@@ -79,6 +82,18 @@ export default function Suivi({ commande: c }: { commande: Commande }) {
             </ol>
           </section>
         </>
+      ) : attente && !c.jeko_id ? (
+        <section className="flex flex-col gap-4 pt-2">
+          <div className="flex flex-col gap-2 text-center">
+            <h1 className={`${titre} text-[28px] leading-tight`}>Paiement de votre commande</h1>
+            <p className="text-[15px] text-brand-700">
+              Commande n° {c.numero} · {prix(c.montant)}. Vos produits sont réservés pendant 45 minutes.
+            </p>
+          </div>
+          <div className="rounded-2xl bg-white p-4">
+            <PayerCommande code={c.code} montant={c.montant} ussdOrange={ussdOrange} telephone={c.telephone} />
+          </div>
+        </section>
       ) : attente ? (
         <div className="flex flex-col items-center gap-3 pt-6 text-center">
           <span className="h-10 w-10 animate-spin rounded-full border-4 border-brand-200 border-t-brand-600" aria-hidden="true" />
@@ -96,7 +111,7 @@ export default function Suivi({ commande: c }: { commande: Commande }) {
           <p className="text-[15px] text-brand-700">
             {c.statut === "annulee" && c.payee_le
               ? "Cette commande a été annulée par l'institut. Écrivez-nous sur WhatsApp pour toute question."
-              : "Aucun montant n'a été prélevé pour cette commande. Votre panier est conservé : vous pouvez réessayer, avec le même moyen ou un autre."}
+              : "Aucun montant n'a été prélevé pour cette commande. La réservation des produits a expiré ; votre panier est conservé : vous pouvez refaire la commande."}
           </p>
           {!c.payee_le && (
             <Link href="/boutique/panier" className="mt-2 flex min-h-[52px] items-center rounded-full bg-brand-600 px-8 font-extrabold text-white">

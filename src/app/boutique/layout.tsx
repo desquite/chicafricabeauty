@@ -5,7 +5,7 @@ import { FournisseurPanier } from "./panier-etat";
 export const metadata: Metadata = {
   title: "Boutique — Chic Africa Beauty",
   description:
-    "Les soins naturels de l'institut Chic Africa Beauty, livrés à Abidjan par Yango. Paiement Wave, Orange Money, MTN, Moov ou Djamo.",
+    "Les soins naturels de l'institut Chic Africa Beauty, livrés à Abidjan par Yango. Paiement Wave, Orange Money, MTN ou Moov.",
 };
 
 export default function LayoutBoutique({ children }: { children: React.ReactNode }) {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { appliquerStatut } from "@/lib/acompte";
 import { signatureValide } from "@/lib/afribapay";
 import { appliquerStatutVersement, PREFIXE_ABONNEMENT } from "@/lib/paiement-abonnement";
+import { appliquerStatutCommande, PREFIXE_COMMANDE } from "@/lib/paiement-commande";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -37,10 +38,13 @@ export async function POST(requete: Request) {
     return NextResponse.json({ recu: true });
   }
 
-  // Versement d'abonnement ou acompte : le préfixe de l'order_id le dit.
+  // Commande boutique, versement d'abonnement ou acompte : le préfixe de
+  // l'order_id le dit.
   const abonnement = n.order_id.startsWith(PREFIXE_ABONNEMENT);
+  const commande = n.order_id.startsWith(PREFIXE_COMMANDE);
+  const table = commande ? "paiements_commande" : abonnement ? "paiements_abonnement" : "paiements_acompte";
   const { data: paiement } = await createAdminClient()
-    .from(abonnement ? "paiements_abonnement" : "paiements_acompte")
+    .from(table)
     .select("montant")
     .eq("order_id", n.order_id)
     .maybeSingle<{ montant: number }>();
@@ -56,7 +60,8 @@ export async function POST(requete: Request) {
     return NextResponse.json({ erreur: "montant inattendu" }, { status: 422 });
   }
 
-  if (abonnement) await appliquerStatutVersement(n.order_id, n.status, n.transaction_id ?? null);
+  if (commande) await appliquerStatutCommande(n.order_id, n.status, n.transaction_id ?? null);
+  else if (abonnement) await appliquerStatutVersement(n.order_id, n.status, n.transaction_id ?? null);
   else await appliquerStatut(n.order_id, n.status, n.transaction_id ?? null);
   return NextResponse.json({ recu: true });
 }

@@ -99,7 +99,7 @@ export default function Catalogue({ sections }: { sections: Section[] }) {
         <strong className="text-sm text-brand-800">Livraison</strong>
         <span>À Abidjan, par Yango. Les frais de course se règlent au livreur à la réception.</span>
         <strong className="mt-2 text-sm text-brand-800">Paiement</strong>
-        <span>En ligne avec Wave, Orange Money, MTN, Moov ou Djamo, via Jèko. Pas de paiement à la livraison.</span>
+        <span>En ligne avec Wave, Orange Money, MTN ou Moov. Pas de paiement à la livraison.</span>
       </footer>
 
       <BarrePanier produits={tous} />

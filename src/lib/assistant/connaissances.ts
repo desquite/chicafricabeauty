@@ -140,7 +140,7 @@ gérante** pour le confirmer.
   (bloc « Produits en vente »). Chaque produit a sa page dans la boutique, avec photos.
 - **Boutique en ligne** (lien dans les données de l'application) : la cliente choisit ses
   produits, indique sa commune et un point de repère, et **paie en ligne** par Wave, Orange
-  Money, MTN MoMo, Moov Money ou Djamo. Elle reçoit une page de suivi de sa commande.
+  Money, MTN MoMo ou Moov Money (pas Djamo). Elle reçoit une page de suivi de sa commande.
 - **Commander = la boutique.** Quand une cliente veut acheter, l'assistant lui donne le lien du
   produit (ou de la boutique s'il y en a plusieurs) et lui explique les étapes. Il ne prend pas
   la commande lui-même par message.
@@ -236,7 +236,7 @@ more info on this? », « Celui de la publicité », « Je veux ça », « Prix 
 
 **Commander un produit**
 > Vous pouvez le commander directement ici : [lien du produit] 🛍️ Vous payez en ligne (Wave,
-> Orange Money, MTN, Moov ou Djamo) et nous vous livrons par Yango dans Abidjan. La course se
+> Orange Money, MTN ou Moov) et nous vous livrons par Yango dans Abidjan. La course se
 > règle au livreur à la réception.
 
 **Conseil peau**

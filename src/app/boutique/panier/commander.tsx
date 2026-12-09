@@ -12,15 +12,6 @@ const COMMUNES = [
   "Marcory", "Plateau", "Port-Bouët", "Songon", "Treichville", "Yopougon",
 ];
 
-// Couleurs des marques, comme sur la page de l'acompte.
-const MOYENS = [
-  { valeur: "wave", libelle: "Wave", pastille: "bg-[#1DC8F1]" },
-  { valeur: "orange", libelle: "Orange Money", pastille: "bg-[#FF7900]" },
-  { valeur: "mtn", libelle: "MTN MoMo", pastille: "bg-[#FFCB05]" },
-  { valeur: "moov", libelle: "Moov Money", pastille: "bg-[#0066B3]" },
-  { valeur: "djamo", libelle: "Djamo", pastille: "bg-[#5B2BE0]" },
-] as const;
-
 /** Coordonnées gardées d'une commande à l'autre, sur ce téléphone seulement. */
 const CLE_LIVRAISON = "cab-livraison";
 type Livraison = { nom: string; telephone: string; commune: string; adresse: string };
@@ -54,7 +45,6 @@ function Contenu({ produits }: { produits: ProduitBoutique[] }) {
   const { panier, fixer, vider } = usePanier();
   const [livraison, setLivraison] = useState<Livraison>(lireLivraison);
   const [note, setNote] = useState("");
-  const [moyen, setMoyen] = useState<string>("wave");
   const [erreur, setErreur] = useState<string | null>(null);
   const [enCours, demarrer] = useTransition();
 
@@ -75,7 +65,6 @@ function Contenu({ produits }: { produits: ProduitBoutique[] }) {
         lignes: lignes.filter((l) => l.quantite > 0).map((l) => ({ produit: l.produit.id, quantite: l.quantite })),
         ...livraison,
         note,
-        moyen,
       });
       if (!r.ok) {
         setErreur(r.erreur);
@@ -173,22 +162,6 @@ function Contenu({ produits }: { produits: ProduitBoutique[] }) {
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex. : livrer après 17h" className={champ} />
         </label>
 
-        <fieldset className="mt-2 flex flex-col gap-2.5">
-          <legend className={`${titre} mb-2.5 text-[22px]`}>Payer avec</legend>
-          {MOYENS.map((m) => (
-            <label
-              key={m.valeur}
-              className={`flex min-h-14 items-center gap-3 rounded-2xl border bg-white px-4 text-[15px] font-bold ${
-                moyen === m.valeur ? "border-2 border-brand-600" : "border-brand-200"
-              }`}
-            >
-              <input type="radio" name="moyen" value={m.valeur} checked={moyen === m.valeur} onChange={() => setMoyen(m.valeur)} className="h-5 w-5 accent-brand-600" />
-              <span className={`h-8 w-8 rounded-lg ${m.pastille}`} aria-hidden="true" />
-              {m.libelle}
-            </label>
-          ))}
-        </fieldset>
-
         <section className="mt-2 flex flex-col gap-2.5 rounded-2xl bg-white p-4 text-[15px]">
           <div className="flex justify-between">
             <span>Produits ({nombre})</span>
@@ -217,11 +190,11 @@ function Contenu({ produits }: { produits: ProduitBoutique[] }) {
             disabled={enCours || total <= 0}
             className="min-h-[54px] rounded-full bg-brand-600 text-base font-extrabold text-white disabled:opacity-50"
           >
-            {enCours ? "Ouverture du paiement…" : `Payer ${prix(total)}`}
+            {enCours ? "Enregistrement…" : `Continuer vers le paiement`}
           </button>
           <span className="text-center text-xs leading-relaxed text-brand-700">
-            Vous êtes redirigée vers la page sécurisée de votre opérateur. Paiement traité par Jèko. Pas de paiement
-            à la livraison.
+            Paiement à l&apos;étape suivante avec Wave, Orange Money, MTN ou Moov. Pas de paiement à la
+            livraison.
           </span>
         </div>
       </form>

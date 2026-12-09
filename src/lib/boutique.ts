@@ -12,7 +12,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *
  * Le stock est réservé à la création de la commande (creer_commande, en
  * SQL) et rendu si le paiement n'aboutit pas. Une commande n'est payée que
- * sur le statut lu chez Jèko, jamais sur le retour du navigateur.
+ * sur le statut lu chez AfribaPay (Jèko avant décembre 2026), jamais sur le
+ * retour du navigateur.
  */
 
 export type ProduitBoutique = {
@@ -107,6 +108,8 @@ export async function lireCommande(code: string) {
 }
 
 /**
+ * Anciennes commandes Jèko seulement : depuis le 8 décembre 2026, la
+ * boutique encaisse par AfribaPay (paiement-commande.ts).
  * Rapproche une commande non payée du statut Jèko : payée, abandonnée, ou
  * toujours en attente. Rejouable : le retour de la cliente et le webhook
  * peuvent arriver tous les deux.
@@ -127,7 +130,7 @@ export async function rapprocherCommande(c: Pick<Commande, "id" | "jeko_id" | "p
 const F = (n: number) => `${n.toLocaleString("fr-FR")} F`;
 
 /** Commande payée : alerte aux gérantes, récapitulatif à la cliente si possible. */
-async function annoncerCommande(id: string) {
+export async function annoncerCommande(id: string) {
   const { data: c } = await createAdminClient()
     .from("commandes")
     .select(CHAMPS_COMMANDE)
