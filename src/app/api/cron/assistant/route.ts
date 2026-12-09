@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { envoiAutoActif } from "@/lib/assistant/brouillon";
+import { lireEnvoiAuto } from "@/lib/assistant/brouillon";
 import { alerterGerantes } from "@/lib/notifications/gerantes";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -65,9 +65,12 @@ async function compteRendu(maintenant: Date) {
       .order("dernier_message_le", { ascending: false })
       .limit(4)
       .returns<{ telephone: string; nom_contact: string | null; clientes: { nom_complet: string } | null }[]>(),
-    envoiAutoActif(),
+    lireEnvoiAuto(),
   ]);
   for (const r of [recus, envoyes, aReprendre]) if (r.error) throw new Error(r.error.message);
+  // Un réglage illisible ne doit pas s'écrire « brouillons seulement » :
+  // l'erreur relance le compte rendu.
+  if (auto === null) throw new Error("réglage de l'assistant illisible");
 
   const messages = recus.data?.length ?? 0;
   const clientes = new Set(recus.data?.map((m) => m.conversation_id)).size;

@@ -188,10 +188,27 @@ function lireProposition(texte: string | null | undefined): Proposition | null {
   }
 }
 
-/** Envoi automatique allumé par la gérante ; coupé si la lecture échoue. */
+/**
+ * Envoi automatique allumé par la gérante. Pile à l'heure, la base refuse
+ * parfois la première lecture (« JWT issued at future ») : on réessaie avant
+ * de conclure. `null` si la lecture échoue encore, que l'appelant traite
+ * comme « coupé » (un brouillon plutôt qu'un envoi) ou comme une erreur.
+ */
+export async function lireEnvoiAuto(): Promise<boolean | null> {
+  for (let essai = 1; essai <= 3; essai++) {
+    const { data, error } = await createAdminClient()
+      .from("reglages_assistant")
+      .select("envoi_auto")
+      .maybeSingle<{ envoi_auto: boolean }>();
+    if (!error) return data?.envoi_auto === true;
+    if (essai < 3) await new Promise((r) => setTimeout(r, 1500));
+  }
+  return null;
+}
+
+/** Envoi automatique allumé ; coupé si la lecture échoue malgré les essais. */
 export async function envoiAutoActif() {
-  const { data } = await createAdminClient().from("reglages_assistant").select("envoi_auto").maybeSingle<{ envoi_auto: boolean }>();
-  return data?.envoi_auto === true;
+  return (await lireEnvoiAuto()) === true;
 }
 
 /**
