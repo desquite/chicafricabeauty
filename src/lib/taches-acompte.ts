@@ -1,4 +1,6 @@
 import "server-only";
+import { couvre, type Abonnement } from "@/lib/abonnements";
+import { lireGroupesSoins } from "@/lib/abonnements-lecture";
 import { etatAcompte } from "@/lib/acompte";
 import { envoyerMessageAcompte } from "@/lib/notifications/acompte";
 import { alerterGerantesRdv } from "@/lib/notifications/gerantes";
@@ -15,9 +17,41 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * après l'allumage du réglage par la gérante.
  */
 
-type Ligne = RdvAcompte & { id: string };
+type Ligne = RdvAcompte & { id: string; cliente_id: string | null; soin_id: string | null };
 
-const CHAMPS = "id, date_rdv, heure_rdv, created_at, source, acompte_requis, acompte_paye_le";
+const CHAMPS = "id, cliente_id, soin_id, date_rdv, heure_rdv, created_at, source, acompte_requis, acompte_paye_le";
+
+/**
+ * Une abonnée ne paie pas d'acompte pour un soin de son abonnement : ni
+ * rappel, ni annulation. Un rendez-vous marqué à tort (pris avant
+ * l'abonnement, ou sur un autre soin du programme) est écarté ici et
+ * démarqué, pour que l'agenda et la cliente ne voient plus d'acompte.
+ */
+async function horsAbonnement(lignes: Ligne[]) {
+  const clientes = [...new Set(lignes.map((l) => l.cliente_id).filter((c): c is string => Boolean(c)))];
+  if (!clientes.length) return lignes;
+  const admin = createAdminClient();
+  const [{ data: abos }, groupes] = await Promise.all([
+    admin
+      .from("abonnements")
+      .select("cliente_id, soin_id, statut, debut, duree_mois, jours_pause")
+      .in("cliente_id", clientes)
+      .eq("statut", "actif")
+      .returns<(Pick<Abonnement, "soin_id" | "statut" | "debut" | "duree_mois" | "jours_pause"> & { cliente_id: string })[]>(),
+    lireGroupesSoins(admin),
+  ]);
+  const couverts = lignes.filter((l) =>
+    (abos ?? []).some((a) => a.cliente_id === l.cliente_id && couvre(a, l.soin_id, l.date_rdv, groupes)),
+  );
+  if (couverts.length) {
+    await admin
+      .from("rendez_vous")
+      .update({ acompte_requis: false })
+      .in("id", couverts.map((l) => l.id))
+      .is("acompte_paye_le", null);
+  }
+  return lignes.filter((l) => !couverts.includes(l));
+}
 
 function aRegler() {
   return createAdminClient()
@@ -41,7 +75,7 @@ export async function envoyerMessagesDuMatin(maintenant = new Date()) {
   if (error) throw new Error(`Lecture des acomptes impossible : ${error.message}`);
 
   const envois = [];
-  for (const rdv of data ?? []) {
+  for (const rdv of await horsAbonnement(data ?? [])) {
     const type = messageDuMatin(rdv, maintenant);
     if (!type) continue;
     envois.push({ rdv: rdv.id, type, ...(await envoyerMessageAcompte(rdv.id, type)) });
@@ -57,7 +91,7 @@ export async function annulerAcomptesEchus(maintenant = new Date(), apercu = fal
   if (error) throw new Error(`Lecture des acomptes impossible : ${error.message}`);
 
   const resultats = [];
-  for (const rdv of (data ?? []).filter((r) => aAnnuler(r, maintenant))) {
+  for (const rdv of (await horsAbonnement(data ?? [])).filter((r) => aAnnuler(r, maintenant))) {
     // Un paiement peut avoir abouti sans que la notification soit encore
     // arrivee : on interroge AfribaPay avant d'annuler.
     const { data: enCours } = await admin

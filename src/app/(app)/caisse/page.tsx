@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { couvre, type Abonnement } from "@/lib/abonnements";
+import { lireGroupesSoins } from "@/lib/abonnements-lecture";
 import { requireProfil } from "@/lib/auth";
 import { chiffreAffaires } from "@/lib/caisse-ca";
 import { lireAFacturer, lireProduits, prixActuel } from "@/lib/caisse-lecture";
@@ -90,7 +91,8 @@ export default async function PageCaisse({ searchParams }: { searchParams: Promi
               .returns<Pick<Abonnement, "soin_id" | "statut" | "debut" | "duree_mois" | "jours_pause">[]>()
           : Promise.resolve({ data: [] }),
       ]);
-      const couverts = (soins ?? []).filter((s) => (abos ?? []).some((a) => couvre(a, s.id, jour))).map((s) => s.id);
+      const groupes = abos?.length ? await lireGroupesSoins(supabase) : {};
+      const couverts = (soins ?? []).filter((s) => (abos ?? []).some((a) => couvre(a, s.id, jour, groupes))).map((s) => s.id);
       edition = {
         id: facture.id,
         cliente: facture.clientes?.nom_complet ?? null,

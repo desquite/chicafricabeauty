@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfil } from "@/lib/auth";
 import { couvre, type Abonnement } from "@/lib/abonnements";
+import { lireGroupesSoins } from "@/lib/abonnements-lecture";
 import { ouvreDroit, rangSeance, type ChoixRemise } from "@/lib/fidelite";
 
 export type SaisieSeance = {
@@ -62,8 +63,11 @@ export async function enregistrerSeance(s: SaisieSeance): Promise<Resultat> {
     .eq("cliente_id", s.cliente_id)
     .eq("statut", "actif")
     .returns<Pick<Abonnement, "id" | "soin_id" | "statut" | "debut" | "duree_mois" | "jours_pause">[]>();
+  // Un abonnement est un programme : tout soin de son groupe compte
+  // (peeling ou microneedling sur un abonnement visage).
+  const groupes = await lireGroupesSoins(supabase);
   const abonnement =
-    (abos ?? []).find((a) => s.soins.some((soin) => couvre(a, soin, s.date_seance))) ?? null;
+    (abos ?? []).find((a) => s.soins.some((soin) => couvre(a, soin, s.date_seance, groupes))) ?? null;
 
   const { count } = await supabase
     .from("seances")

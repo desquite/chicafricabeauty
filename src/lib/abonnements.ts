@@ -148,15 +148,36 @@ export function situationPaiement(
 
 /* ------------------------------------------------------------- Couverture */
 
-/** Le soin de ce jour-là est-il couvert ? Même règle que abonnement_couvre en SQL. */
+/**
+ * Groupes de soins couverts par un abonnement, selon le groupe de son soin.
+ * Un abonnement est un programme : « 3 peeling + 2 microneedling » est saisi
+ * sur un seul soin, et chaque séance du visage doit compter. Un abonnement
+ * corps (soin complet) couvre aussi le visage. Cire et ongles : le soin seul.
+ */
+export function groupesCouverts(groupeAbonnement: string | null | undefined): string[] {
+  if (groupeAbonnement === "visage") return ["visage"];
+  if (groupeAbonnement === "corps") return ["corps", "visage"];
+  return [];
+}
+
+/** Groupe de chaque soin, par identifiant. */
+export type GroupesSoins = Record<string, string | null>;
+
+/**
+ * Le soin de ce jour-là est-il couvert ? Même règle que abonnement_couvre en
+ * SQL : le soin de l'abonnement, ou un soin d'un groupe couvert. Sans
+ * `groupes`, seul le soin de l'abonnement compte.
+ */
 export function couvre(
   a: Pick<Abonnement, "soin_id" | "statut" | "debut" | "duree_mois" | "jours_pause">,
   soinId: string | null,
   jour: string,
+  groupes?: GroupesSoins,
 ) {
-  return (
-    a.statut === "actif" && a.soin_id === soinId && jour >= a.debut && jour <= finAbonnement(a)
-  );
+  if (a.statut !== "actif" || jour < a.debut || jour > finAbonnement(a) || !soinId) return false;
+  if (a.soin_id === soinId) return true;
+  const groupe = groupes?.[soinId];
+  return Boolean(groupe) && groupesCouverts(groupes?.[a.soin_id]).includes(groupe as string);
 }
 
 /** « Abonnée · 4/13 » ou « Abonnée · en pause ». */

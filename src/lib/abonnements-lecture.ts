@@ -4,11 +4,21 @@ import {
   finAbonnement,
   situationPaiement,
   type Abonnement,
+  type GroupesSoins,
   type SituationPaiement,
 } from "@/lib/abonnements";
 import type { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
+
+/** Groupe de chaque soin, pour savoir ce qu'un abonnement couvre. */
+export async function lireGroupesSoins(supabase: Pick<Client, "from">): Promise<GroupesSoins> {
+  const { data } = await supabase
+    .from("soins_catalogue")
+    .select("id, groupe")
+    .returns<{ id: string; groupe: string | null }[]>();
+  return Object.fromEntries((data ?? []).map((s) => [s.id, s.groupe]));
+}
 
 export type AbonnementVue = Abonnement & {
   soin: string;

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { couvre, type Abonnement } from "@/lib/abonnements";
+import { lireGroupesSoins } from "@/lib/abonnements-lecture";
 import { requireProfil } from "@/lib/auth";
 import { calculerFacture, MODES_PAIEMENT, type ModePaiement } from "@/lib/caisse";
 import { prixActuel } from "@/lib/caisse-lecture";
@@ -44,7 +45,8 @@ async function prixSoin(supabase: Client, soinId: string, clienteId: string | nu
       : Promise.resolve({ data: [] }),
   ]);
   if (!soin) return null;
-  const abonnement = (abos ?? []).some((a) => couvre(a, soinId, jour));
+  const groupes = abos?.length ? await lireGroupesSoins(supabase) : {};
+  const abonnement = (abos ?? []).some((a) => couvre(a, soinId, jour, groupes));
   return {
     libelle: abonnement ? `${soin.libelle} (abonnement)` : soin.libelle,
     prix: abonnement ? 0 : (prixDuJour(soin, jour) ?? soin.prix ?? 0),

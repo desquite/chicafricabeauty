@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { paiementConfigure } from "@/lib/afribapay";
 import { envoyerMessageAcompte } from "@/lib/notifications/acompte";
 import { couvre, type Abonnement } from "@/lib/abonnements";
+import { lireGroupesSoins } from "@/lib/abonnements-lecture";
 import { BATTEMENT_DEFAUT, minutes, tropProche, versHeure } from "@/lib/creneaux";
 import { estExpire, lienASaisie, type RdvAcompte } from "@/lib/regles-acompte";
 
@@ -175,7 +176,8 @@ export async function enregistrerRdvAvec(
           .eq("statut", "actif")
           .returns<Pick<Abonnement, "soin_id" | "statut" | "debut" | "duree_mois" | "jours_pause">[]>()
       : { data: [] };
-    const abonnee = (abos ?? []).some((a) => couvre(a, valeurs.soin_id, valeurs.date_rdv));
+    const groupes = abos?.length ? await lireGroupesSoins(supabase) : {};
+    const abonnee = (abos ?? []).some((a) => couvre(a, valeurs.soin_id, valeurs.date_rdv, groupes));
     const acompteRequis =
       !abonnee &&
       Boolean(reglages?.acompte_obligatoire) &&

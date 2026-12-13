@@ -79,7 +79,11 @@ export default async function PageNouvelleSeance({
   const soinsAbonnement: Record<string, string[]> = {};
   const aujourdhuiSaisie = new Date().toISOString().slice(0, 10);
   for (const a of await lireAbonnements(supabase, { enCoursSeulement: true })) {
-    if (couvre(a, a.soin_id, aujourdhuiSaisie)) (soinsAbonnement[a.cliente_id] ??= []).push(a.soin_id);
+    // Tout le programme : les soins du groupe de l'abonnement comptent aussi.
+    const groupes = Object.fromEntries((soins ?? []).map((x) => [x.id, x.groupe ?? null]));
+    for (const soin of soins ?? []) {
+      if (couvre(a, soin.id, aujourdhuiSaisie, groupes)) (soinsAbonnement[a.cliente_id] ??= []).push(soin.id);
+    }
   }
 
   // Nombre de séances déjà enregistrées par cliente : c'est lui qui dit si la
