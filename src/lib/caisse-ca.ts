@@ -46,6 +46,7 @@ export async function chiffreAffaires(supabase: Client, jour: string): Promise<R
       .from("paiements_abonnement")
       .select("montant, updated_at")
       .eq("statut", "reussi")
+      .neq("operateur", "institut")
       .gte("updated_at", `${plusTot}T00:00:00Z`)
       .lt("updated_at", `${fin}T00:00:00Z`)
       .returns<{ montant: number; updated_at: string }[]>(),

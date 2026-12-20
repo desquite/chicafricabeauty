@@ -42,7 +42,7 @@ export default async function PageCloture({ searchParams }: { searchParams: Prom
           remise_sur: "soin" | "produit" | null;
         }[]
       >(),
-    supabase.from("paiements_acompte").select("montant").eq("statut", "reussi").gte("updated_at", de).lt("updated_at", a).returns<{ montant: number }[]>(),
+    supabase.from("paiements_acompte").select("montant").eq("statut", "reussi").neq("operateur", "institut").gte("updated_at", de).lt("updated_at", a).returns<{ montant: number }[]>(),
     supabase.from("paiements_abonnement").select("montant").eq("statut", "reussi").gte("updated_at", de).lt("updated_at", a).returns<{ montant: number }[]>(),
   ]);
 
