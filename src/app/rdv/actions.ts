@@ -24,6 +24,7 @@ import {
   salutation,
   trouverCliente,
 } from "@/lib/reservation";
+import { inscrireEnAttente } from "@/lib/liste-attente";
 import { envoyerMessageAcompte } from "@/lib/notifications/acompte";
 import {
   acompteDuRdv,
@@ -393,4 +394,71 @@ const ORDER_ID = /^CAB-[A-Z0-9]+-[A-F0-9]{12}$/;
 export async function suivreAcompte(orderId: string): Promise<EtatAcompte | null> {
   if (!ORDER_ID.test(orderId)) return null;
   return etatAcompte(orderId);
+}
+
+/* ------------------------------------------------------ Liste d'attente */
+
+export type ResultatAttente =
+  | { ok: true; rang: number; deja: boolean; prenom: string }
+  | { ok: false; erreur: string; creneaux?: JourCreneaux[] | null };
+
+/**
+ * Inscription en liste d'attente sur une heure déjà prise. Mêmes contrôles
+ * que reserver ; si l'heure s'est libérée entre-temps, la cliente est invitée
+ * à la réserver directement.
+ */
+export async function rejoindreListeAttente(saisie: {
+  soinId: string;
+  date: string;
+  heure: string;
+  nom: string;
+  telephone: string;
+  indicatif: string;
+  email: string;
+}): Promise<ResultatAttente> {
+  if (!UUID.test(saisie.soinId) || !DATE.test(saisie.date) || !HEURE.test(saisie.heure)) {
+    return { ok: false, erreur: "Choisissez une prestation, un jour et une heure." };
+  }
+  const nomSaisi = saisie.nom.trim().replace(/\s+/g, " ");
+  if (nomSaisi.length > 100) return { ok: false, erreur: "Le nom est trop long." };
+  const numero = normaliserNumero(saisie.indicatif || INDICATIF_DEFAUT, saisie.telephone);
+  if (!numero) {
+    return { ok: false, erreur: "Le numéro WhatsApp doit compter 10 chiffres, par exemple 07 00 00 00 00." };
+  }
+  const email = saisie.email.trim().toLowerCase();
+  if (email && (email.length > 200 || !EMAIL.test(email))) {
+    return { ok: false, erreur: "L'adresse e-mail ne semble pas valide." };
+  }
+
+  const jours = await creneauxLibres(saisie.soinId);
+  const jour = jours?.find((j) => j.date === saisie.date);
+  if (!jours || !jour) return { ok: false, erreur: "Ce jour n'est pas ouvert à la réservation." };
+  if (jour.creneaux.includes(saisie.heure)) {
+    return {
+      ok: false,
+      erreur: `Bonne nouvelle : ${saisie.heure.replace(":", "h")} vient de se libérer. Réservez-le directement.`,
+      creneaux: jours,
+    };
+  }
+  if (!jour.pris.includes(saisie.heure)) {
+    return { ok: false, erreur: "Cette heure n'est pas proposée. Choisissez-en une autre.", creneaux: jours };
+  }
+
+  const connue = await trouverCliente(numero.international);
+  const fiche = "cliente" in connue ? connue.cliente : null;
+  if (!fiche && nomSaisi.length < 2) return { ok: false, erreur: "Indiquez votre nom et vos prénoms." };
+  const cliente = await clientePourReservation({
+    nom: fiche ? fiche.nom_complet : nomSaisi,
+    international: numero.international,
+    affiche: numero.affiche,
+    email,
+  });
+  if ("erreur" in cliente) {
+    console.error(`Liste d'attente : fiche cliente impossible (${numero.affiche}) : ${cliente.erreur}`);
+    return { ok: false, erreur: `L'inscription n'a pas pu être enregistrée. Appelez l'institut au ${INSTITUT.telephone}.` };
+  }
+
+  const r = await inscrireEnAttente({ clienteId: cliente.id, soinId: saisie.soinId, date: saisie.date, heure: saisie.heure });
+  if (!r.ok) return r;
+  return { ok: true, rang: r.rang, deja: r.deja, prenom: fiche ? salutation(fiche) : nomSaisi.split(" ")[0] };
 }

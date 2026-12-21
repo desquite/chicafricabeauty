@@ -89,7 +89,7 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
   const horizon = reglages.data?.horizon_jours ?? 60;
   const fin = ajouterJours(debut, horizon);
 
-  const [fermetures, rdvs] = await Promise.all([
+  const [fermetures, rdvs, gardes] = await Promise.all([
     admin
       .from("fermetures")
       .select("date_debut, date_fin, heure_debut, heure_fin")
@@ -113,9 +113,18 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
           soins_catalogue: { duree_std: number | null } | null;
         })[]
       >(),
+    // Créneaux gardés une heure pour une cliente de la liste d'attente.
+    admin
+      .from("liste_attente")
+      .select("date_rdv, heure_rdv, soins_catalogue(duree_std)")
+      .eq("statut", "proposee")
+      .gt("expire_le", maintenant.toISOString())
+      .gte("date_rdv", debut)
+      .lte("date_rdv", fin)
+      .returns<{ date_rdv: string; heure_rdv: string; soins_catalogue: { duree_std: number | null } | null }[]>(),
   ]);
 
-  const erreur = horaires.error ?? fermetures.error ?? rdvs.error;
+  const erreur = horaires.error ?? fermetures.error ?? rdvs.error ?? gardes.error;
   if (erreur) throw new Error(`Lecture des disponibilités impossible : ${erreur.message}`);
 
   return calculerCreneaux({
@@ -123,14 +132,20 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
     fermetures: fermetures.data ?? [],
     // Même repli que reserver_en_ligne : sans durée connue, une heure. Un
     // acompte requis et non payé à l'échéance ne bloque plus le créneau.
-    occupations: (rdvs.data ?? []).filter((r) => !estExpire(r, maintenant)).map((r) => {
-      const d = minutes(r.heure_rdv);
-      return {
-        date: r.date_rdv,
-        debut: d,
-        fin: d + (r.duree_min ?? r.soins_catalogue?.duree_std ?? 60),
-      };
-    }),
+    occupations: [
+      ...(rdvs.data ?? []).filter((r) => !estExpire(r, maintenant)).map((r) => {
+        const d = minutes(r.heure_rdv);
+        return {
+          date: r.date_rdv,
+          debut: d,
+          fin: d + (r.duree_min ?? r.soins_catalogue?.duree_std ?? 60),
+        };
+      }),
+      ...(gardes.data ?? []).map((g) => {
+        const d = minutes(g.heure_rdv);
+        return { date: g.date_rdv, debut: d, fin: d + (g.soins_catalogue?.duree_std ?? 60) };
+      }),
+    ],
     duree: soin.data.duree_std,
     maintenant,
     horizonJours: horizon,

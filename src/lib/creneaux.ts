@@ -27,7 +27,12 @@ export type FermetureCreneaux = {
 /** Un rendez-vous qui occupe l'agenda, en minutes depuis minuit. */
 export type Occupation = { date: string; debut: number; fin: number };
 
-export type JourCreneaux = { date: string; creneaux: string[] };
+/**
+ * creneaux : heures libres. pris : heures qui seraient libres sans les
+ * rendez-vous déjà réservés (fermetures exclues) ; la cliente peut s'y
+ * inscrire en liste d'attente.
+ */
+export type JourCreneaux = { date: string; creneaux: string[]; pris: string[] };
 
 /** Toutes les demi-heures : 7h30, 8h00, 8h30… */
 export const PAS_MINUTES = 30;
@@ -91,6 +96,7 @@ export function calculerCreneaux({
     const date = ajouterJours(aujourdhui, i);
     const horaire = parJour.get(new Date(`${date}T00:00:00Z`).getUTCDay());
     const creneaux: string[] = [];
+    const occupes: string[] = [];
 
     if (horaire?.ouvert && horaire.ouverture && horaire.fermeture) {
       const ouverture = minutes(horaire.ouverture);
@@ -119,13 +125,16 @@ export function calculerCreneaux({
           if (date === aujourdhui && debut <= minuteActuelle) continue;
           const fin = debut + duree;
           if (bloques.some(([a, b]) => chevauche(debut, fin, a, b))) continue;
-          if (pris.some((o) => tropProche(debut, fin, o, battement))) continue;
+          if (pris.some((o) => tropProche(debut, fin, o, battement))) {
+            occupes.push(versHeure(debut));
+            continue;
+          }
           creneaux.push(versHeure(debut));
         }
       }
     }
 
-    jours.push({ date, creneaux });
+    jours.push({ date, creneaux, pris: occupes });
   }
 
   return jours;

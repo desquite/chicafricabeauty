@@ -10,6 +10,7 @@ import { INDICATIF_DEFAUT, listeIndicatifs, normaliserNumero } from "@/lib/indic
 import { echeanceTardive, montantAcompte, veilleLimite } from "@/lib/regles-acompte";
 import {
   lireCreneaux,
+  rejoindreListeAttente,
   reconnaitre,
   reserver,
   type Recapitulatif,
@@ -209,6 +210,7 @@ export default function Reservation({
   const [site, setSite] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   const [recap, setRecap] = useState<Recapitulatif | null>(null);
+  const [inscrite, setInscrite] = useState<{ rang: number; deja: boolean; prenom: string } | null>(null);
   const [chargement, setChargement] = useState(false);
   const [enCours, demarrer] = useTransition();
   const [payerMaintenant, setPayerMaintenant] = useState(true);
@@ -249,14 +251,21 @@ export default function Reservation({
     () => new Map((jours ?? []).map((j) => [j.date, j.creneaux])),
     [jours],
   );
+  // Heures déjà réservées : la cliente peut s'y inscrire en liste d'attente.
+  const prisParDate = useMemo(
+    () => new Map((jours ?? []).map((j) => [j.date, j.pris ?? []])),
+    [jours],
+  );
+  const attente = Boolean(date && choixHeure && (prisParDate.get(date) ?? []).includes(choixHeure));
 
   /** Nouvelle liste : un créneau choisi qui a disparu est retiré, et dit. */
   const appliquerCreneaux = useCallback(
     (liste: JourCreneaux[]) => {
       setJours(liste);
       if (date && choixHeure) {
-        const libres = liste.find((j) => j.date === date)?.creneaux ?? [];
-        if (!libres.includes(choixHeure)) {
+        const jour = liste.find((j) => j.date === date);
+        const libres = jour?.creneaux ?? [];
+        if (!libres.includes(choixHeure) && !(jour?.pris ?? []).includes(choixHeure)) {
           setErreur(`Le créneau de ${heure(choixHeure)} vient d'être réservé. Choisissez-en un autre.`);
           setChoixHeure("");
         }
@@ -302,6 +311,33 @@ export default function Reservation({
   const payerTout = payerMaintenant;
   // Jamais plus que le prix du soin : une pedicure a 5 000 F se regle 5 000 F.
   const montantSoin = acompte ? montantAcompte(acompte.montant, soin?.prixValeur ?? null) : 0;
+
+  function inscrire() {
+    if (!soin) return;
+    setErreur(null);
+    demarrer(async () => {
+      const r = await rejoindreListeAttente({
+        soinId: soin.id,
+        date,
+        heure: choixHeure,
+        nom: demanderNom ? nom : "",
+        telephone,
+        indicatif,
+        email,
+      });
+      if (r.ok) {
+        setInscrite({ rang: r.rang, deja: r.deja, prenom: r.prenom });
+        setEtape(5);
+        window.scrollTo({ top: 0 });
+        return;
+      }
+      setErreur(r.erreur);
+      if (r.creneaux) {
+        setJours(r.creneaux);
+        setEtape(1);
+      }
+    });
+  }
 
   function valider() {
     if (!soin) return;
@@ -533,6 +569,55 @@ export default function Reservation({
     );
   }
 
+  /* ------------------------------------------- Inscrite en liste d'attente */
+  if (etape === 5 && inscrite && soin) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center gap-[18px] px-5 pt-14 pb-8 text-center">
+        <div className="flex h-[88px] w-[88px] items-center justify-center rounded-full bg-brand-400 text-white">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        </div>
+        <h1 className={`${titre} mt-1 text-[28px] leading-tight`}>
+          {inscrite.deja ? "Vous étiez déjà inscrite" : "Vous êtes en liste d'attente"}
+        </h1>
+        <div className="w-full rounded-2xl bg-brand-100 px-5 py-4">
+          <p className="font-semibold">{soin.nom}</p>
+          <p className="text-brand-700">
+            {dateLongue(date)} à {heure(choixHeure)}
+          </p>
+          <p className="mt-1 text-sm text-brand-600">
+            {inscrite.rang > 1 ? `${inscrite.rang}ᵉ dans la file` : "Vous êtes la prochaine dans la file"}
+          </p>
+        </div>
+        <p className="text-[15px] leading-relaxed text-brand-700">
+          {inscrite.prenom ? `${inscrite.prenom}, d` : "D"}ès que ce créneau se libère, vous recevez un message
+          WhatsApp. Il vous est alors gardé pendant 1 heure : confirmez-le depuis le lien du message.
+        </p>
+        <p className="text-sm text-brand-600">Ce n&apos;est pas encore un rendez-vous.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setInscrite(null);
+            setChoixHeure("");
+            setEtape(1);
+          }}
+          className="font-semibold text-brand-600 underline"
+        >
+          Choisir aussi un créneau libre
+        </button>
+        <p className="text-[13px] text-brand-600">
+          Une question ? Appelez-nous au{" "}
+          <a href={INSTITUT.telephoneLien} className="font-semibold underline">
+            {INSTITUT.telephone}
+          </a>
+          .
+        </p>
+      </main>
+    );
+  }
+
   /* ------------------------------------------------------ 4. Confirmation */
   if (etape === 4 && recap) {
     const paye = paiement.paiement?.etat === "reussi";
@@ -697,27 +782,38 @@ export default function Reservation({
       ...Array.from({ length: nbJours }, (_, i) => `${mois}-${String(i + 1).padStart(2, "0")}`),
     ];
     const libres = date ? (parDate.get(date) ?? []) : [];
-    const matin = libres.filter((h) => h < "12:00");
-    const apresMidi = libres.filter((h) => h >= "12:00");
+    const prises = date ? (prisParDate.get(date) ?? []) : [];
+    const toutes = [...libres, ...prises].sort();
+    const matin = toutes.filter((h) => h < "12:00");
+    const apresMidi = toutes.filter((h) => h >= "12:00");
 
-    const boutonHeure = (h: string) => (
-      <button
-        key={h}
-        type="button"
-        aria-pressed={choixHeure === h}
-        onClick={() => {
-          setErreur(null);
-          setChoixHeure(h);
-        }}
-        className={`h-12 rounded-full text-[15px] font-semibold transition-colors ${
-          choixHeure === h
-            ? "bg-brand-600 text-white"
-            : "border border-brand-200 bg-white text-brand-800 hover:border-brand-400"
-        }`}
-      >
-        {heure(h)}
-      </button>
-    );
+    const boutonHeure = (h: string) => {
+      const prise = prises.includes(h);
+      return (
+        <button
+          key={h}
+          type="button"
+          aria-pressed={choixHeure === h}
+          aria-label={prise ? `${heure(h)} : complet, liste d'attente` : heure(h)}
+          onClick={() => {
+            setErreur(null);
+            setChoixHeure(h);
+          }}
+          className={`flex h-12 flex-col items-center justify-center rounded-full text-[15px] font-semibold leading-none transition-colors ${
+            choixHeure === h
+              ? prise
+                ? "bg-brand-400 text-white"
+                : "bg-brand-600 text-white"
+              : prise
+                ? "border border-dashed border-brand-200 bg-brand-50 text-brand-400"
+                : "border border-brand-200 bg-white text-brand-800 hover:border-brand-400"
+          }`}
+        >
+          {heure(h)}
+          {prise && <span className="mt-0.5 text-[10px] font-medium">complet</span>}
+        </button>
+      );
+    };
 
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col">
@@ -772,7 +868,8 @@ export default function Reservation({
                       </span>
                     );
                   }
-                  if (creneaux.length === 0) {
+                  const complet = creneaux.length === 0;
+                  if (complet && (prisParDate.get(iso) ?? []).length === 0) {
                     return (
                       <span
                         key={iso}
@@ -797,7 +894,9 @@ export default function Reservation({
                       className={`h-11 rounded-xl text-[15px] font-semibold transition-colors ${
                         date === iso
                           ? "bg-brand-600 text-white"
-                          : "border border-brand-200 bg-white text-brand-900 hover:border-brand-400"
+                          : complet
+                            ? "border border-dashed border-brand-200 bg-brand-50 text-brand-400"
+                            : "border border-brand-200 bg-white text-brand-900 hover:border-brand-400"
                       }`}
                     >
                       {n}
@@ -806,7 +905,8 @@ export default function Reservation({
                 })}
               </div>
               <p className="mt-3 text-xs text-brand-500">
-                Fermé le lundi. Les jours barrés sont complets ou fermés.
+                Fermé le lundi. Les jours barrés sont fermés ; les jours en pointillé sont complets,
+                avec liste d&apos;attente.
               </p>
             </div>
           )}
@@ -814,7 +914,13 @@ export default function Reservation({
           {date && jours && (
             <>
               <h2 className={`${titre} mx-1 mt-2 text-[22px]`}>À quelle heure ?</h2>
-              <p className="mx-1 -mt-2 text-sm text-brand-600">{dateLongue(date)} — créneaux libres</p>
+              <p className="mx-1 -mt-2 text-sm text-brand-600">{dateLongue(date)}</p>
+              {prises.length > 0 && (
+                <p className="mx-1 -mt-1 text-[13px] leading-snug text-brand-500">
+                  Une heure « complet » vous tente ? Choisissez-la pour entrer en liste d&apos;attente : si
+                  elle se libère, vous êtes prévenue sur WhatsApp.
+                </p>
+              )}
               {matin.length > 0 && (
                 <>
                   <span className="mx-1 text-[13px] font-semibold text-brand-500">Matin</span>
@@ -841,7 +947,9 @@ export default function Reservation({
             }}
           >
             {date && choixHeure
-              ? `${dateCourte(date)} à ${heure(choixHeure)} — Continuer`
+              ? attente
+                ? `${dateCourte(date)} à ${heure(choixHeure)} — Liste d'attente`
+                : `${dateCourte(date)} à ${heure(choixHeure)} — Continuer`
               : "Choisissez un jour et une heure"}
           </BoutonPrincipal>
         </Pied>
@@ -975,6 +1083,7 @@ export default function Reservation({
   const coordonneesPretes =
     numeroValide !== null && !recherche && (!demanderNom || nom.trim().length >= 2);
   const suite = () => {
+    if (attente) return inscrire();
     if (!acompte) return valider();
     setErreur(null);
     setEtape(3);
@@ -1141,7 +1250,15 @@ export default function Reservation({
       <Pied>
         <BoutonPrincipal disabled={enCours || !coordonneesPretes} onClick={suite}>
           {enCours && <Rouet />}
-          {enCours ? "Réservation…" : acompte ? "Continuer" : "Confirmer le rendez-vous"}
+          {enCours
+            ? attente
+              ? "Inscription…"
+              : "Réservation…"
+            : attente
+              ? "M'inscrire en liste d'attente"
+              : acompte
+                ? "Continuer"
+                : "Confirmer le rendez-vous"}
         </BoutonPrincipal>
         <p className="mt-3 text-center text-xs text-brand-500">
           {INSTITUT.nom} · {INSTITUT.telephone}
