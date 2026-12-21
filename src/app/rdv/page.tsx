@@ -1,6 +1,7 @@
 import { codeUssdOrange, paiementConfigure } from "@/lib/afribapay";
 import { prestationsEnLigne } from "@/lib/reservation";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { enPeriodeNoel } from "@/components/noel";
 import Reservation, { type OffreAcompte } from "./reservation";
 
 // Prix, promotions et prestations changent quand la gérante les modifie :
@@ -29,5 +30,5 @@ async function offreAcompte(): Promise<OffreAcompte | null> {
 
 export default async function PageRdv() {
   const [prestations, acompte] = await Promise.all([prestationsEnLigne(), offreAcompte()]);
-  return <Reservation prestations={prestations} acompte={acompte} />;
+  return <Reservation prestations={prestations} acompte={acompte} noel={enPeriodeNoel()} />;
 }

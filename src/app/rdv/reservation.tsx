@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Logo } from "@/components/logo";
+import { EtoilesNoel, GuirlandeNoel } from "@/components/noel";
 import { Rouet } from "@/components/attente";
 import type { JourCreneaux } from "@/lib/creneaux";
 import type { PrestationPublique } from "@/lib/reservation";
@@ -187,9 +188,11 @@ function IconeLieu() {
 export default function Reservation({
   prestations,
   acompte,
+  noel = false,
 }: {
   prestations: PrestationPublique[];
   acompte: OffreAcompte | null;
+  noel?: boolean;
 }) {
   const totalEtapes = acompte ? 4 : 3;
   const [etape, setEtape] = useState(0);
@@ -406,11 +409,25 @@ export default function Reservation({
   if (etape === 0) {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col">
-        <div className="h-28 bg-gradient-to-b from-brand-200 to-brand-100" aria-hidden="true" />
-        <div className="-mt-10 flex flex-col items-center gap-2 px-6 text-center">
+        <div className="relative h-28 bg-gradient-to-b from-brand-200 to-brand-100" aria-hidden="true">
+          {noel && (
+            <>
+              <GuirlandeNoel />
+              <EtoilesNoel />
+            </>
+          )}
+        </div>
+        <div className="relative -mt-10 flex flex-col items-center gap-2 px-6 text-center">
           <Logo className="h-[72px] w-[72px] rounded-full ring-4 ring-creme" />
           <h1 className={`${titre} mt-1 text-[28px]`}>{INSTITUT.nom}</h1>
-          <p className="text-[15px] text-brand-700">Bienvenue ma Chic ! Réservez votre moment.</p>
+          {noel ? (
+            <>
+              <p className={`${titre} text-[19px]`} style={{ color: "#a67d29" }}>Joyeuses fêtes ma Chic ✨</p>
+              <p className="text-[15px] text-brand-700">Offrez-vous un moment pour les fêtes.</p>
+            </>
+          ) : (
+            <p className="text-[15px] text-brand-700">Bienvenue ma Chic ! Réservez votre moment.</p>
+          )}
           <p className="flex items-start gap-1.5 text-[13px] leading-snug text-brand-600/90">
             <IconeLieu />
             Angré nouveau CHU, ruelle de la pharmacie Kabod

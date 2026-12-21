@@ -99,3 +99,18 @@ button:disabled {
     display: none !important;
   }
 }
+
+/* Décor des fêtes (src/components/noel.tsx) */
+@keyframes noel-scintille {
+  0%, 100% { opacity: 0.35; transform: scale(0.8) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.1) rotate(20deg); }
+}
+@keyframes noel-balance {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+.noel-etoile { animation: noel-scintille 2.6s ease-in-out infinite; }
+.noel-boule { transform-box: fill-box; transform-origin: 50% 0; animation: noel-balance 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .noel-etoile, .noel-boule { animation: none; }
+}

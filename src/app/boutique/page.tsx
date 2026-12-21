@@ -1,5 +1,6 @@
 import { CATEGORIES, catalogueBoutique } from "@/lib/boutique";
 import Catalogue from "./catalogue";
+import { enPeriodeNoel } from "@/components/noel";
 
 // Prix et stock changent à chaque vente : lus à chaque visite.
 export const dynamic = "force-dynamic";
@@ -12,5 +13,5 @@ export default async function PageBoutique() {
     categorie,
     produits: produits.filter((p) => p.categorie === categorie).sort((a, b) => rang(b) - rang(a)),
   })).filter((s) => s.produits.length > 0);
-  return <Catalogue sections={sections} />;
+  return <Catalogue sections={sections} noel={enPeriodeNoel()} />;
 }

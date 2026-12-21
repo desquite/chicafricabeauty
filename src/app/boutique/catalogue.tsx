@@ -6,12 +6,13 @@ import type { ProduitBoutique } from "@/lib/boutique";
 import { BadgePromo, EnTete, PhotoProduit, Prix, titre } from "./elements";
 import { usePanier } from "./panier-etat";
 import { BarrePanier } from "./barre-panier";
+import { EtoilesNoel, GuirlandeNoel } from "@/components/noel";
 
 type Section = { categorie: string; produits: ProduitBoutique[] };
 
 const ancre = (categorie: string) => categorie.toLowerCase().replace(/[^a-z]+/g, "-");
 
-export default function Catalogue({ sections }: { sections: Section[] }) {
+export default function Catalogue({ sections, noel = false }: { sections: Section[]; noel?: boolean }) {
   const { panier, ajouter } = usePanier();
   const [filtre, setFiltre] = useState<string | null>(null);
   const visibles = filtre ? sections.filter((s) => s.categorie === filtre) : sections;
@@ -21,11 +22,21 @@ export default function Catalogue({ sections }: { sections: Section[] }) {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
       <EnTete />
 
-      <section className="flex flex-col gap-2.5 px-4 pt-6 pb-2">
+      <section className={`relative flex flex-col gap-2.5 px-4 pb-2 ${noel ? "pt-1" : "pt-6"}`}>
+        {noel && (
+          <>
+            <div className="relative -mx-4 h-14">
+              <GuirlandeNoel />
+              <EtoilesNoel />
+            </div>
+            <p className={`${titre} text-[19px]`} style={{ color: "#a67d29" }}>Joyeuses fêtes ma Chic ✨</p>
+          </>
+        )}
         <h1 className={`${titre} text-[32px] leading-tight`}>Les soins de l&apos;institut, chez vous</h1>
         <p className="text-[15px] leading-relaxed text-brand-700">
           Les produits utilisés en cabine, faits à base d&apos;ingrédients naturels. Livrés partout à Abidjan par
           Yango.
+          {noel && " Pensez aux cadeaux : un soin naturel, ça fait toujours plaisir 🎁"}
         </p>
       </section>
 
