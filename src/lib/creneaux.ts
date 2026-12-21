@@ -25,7 +25,13 @@ export type FermetureCreneaux = {
 };
 
 /** Un rendez-vous qui occupe l'agenda, en minutes depuis minuit. */
-export type Occupation = { date: string; debut: number; fin: number };
+export type Occupation = {
+  date: string;
+  debut: number;
+  fin: number;
+  /** Acompte versé : ce rendez-vous ne se libérera pas, pas de liste d'attente dessus. */
+  ferme?: boolean;
+};
 
 /**
  * creneaux : heures libres. pris : heures qui seraient libres sans les
@@ -125,8 +131,11 @@ export function calculerCreneaux({
           if (date === aujourdhui && debut <= minuteActuelle) continue;
           const fin = debut + duree;
           if (bloques.some(([a, b]) => chevauche(debut, fin, a, b))) continue;
-          if (pris.some((o) => tropProche(debut, fin, o, battement))) {
-            occupes.push(versHeure(debut));
+          const genants = pris.filter((o) => tropProche(debut, fin, o, battement));
+          if (genants.length) {
+            // Heure « complet » ouverte à la liste d'attente, sauf si un des
+            // rendez-vous qui la bloquent a déjà son acompte versé.
+            if (!genants.some((o) => o.ferme)) occupes.push(versHeure(debut));
             continue;
           }
           creneaux.push(versHeure(debut));

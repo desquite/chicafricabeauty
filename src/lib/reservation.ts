@@ -139,6 +139,7 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
           date: r.date_rdv,
           debut: d,
           fin: d + (r.duree_min ?? r.soins_catalogue?.duree_std ?? 60),
+          ferme: Boolean(r.acompte_paye_le),
         };
       }),
       ...(gardes.data ?? []).map((g) => {
