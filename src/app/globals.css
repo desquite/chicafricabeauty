@@ -114,3 +114,11 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .noel-etoile, .noel-boule { animation: none; }
 }
+@keyframes noel-traineau {
+  0% { transform: translate(-320px, 34px) rotate(-4deg); }
+  25% { transform: translate(15vw, 6px) rotate(-2deg); }
+  50% { transform: translate(45vw, 22px) rotate(-5deg); }
+  75% { transform: translate(75vw, 2px) rotate(-2deg); }
+  100% { transform: translate(calc(100vw + 20px), 12px) rotate(-4deg); }
+}
+.noel-traineau { animation: noel-traineau 7s linear forwards; }

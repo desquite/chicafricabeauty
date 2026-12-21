@@ -7,6 +7,7 @@ import { BadgePromo, EnTete, PhotoProduit, Prix, titre } from "./elements";
 import { usePanier } from "./panier-etat";
 import { BarrePanier } from "./barre-panier";
 import { EtoilesNoel, GuirlandeNoel } from "@/components/noel";
+import { TraineauNoel } from "@/components/traineau-noel";
 
 type Section = { categorie: string; produits: ProduitBoutique[] };
 
@@ -29,6 +30,7 @@ export default function Catalogue({ sections, noel = false }: { sections: Sectio
               <GuirlandeNoel />
               <EtoilesNoel />
             </div>
+            <TraineauNoel />
             <p className={`${titre} text-[19px]`} style={{ color: "#a67d29" }}>Joyeuses fêtes ma Chic ✨</p>
           </>
         )}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Logo } from "@/components/logo";
 import { EtoilesNoel, GuirlandeNoel } from "@/components/noel";
+import { TraineauNoel } from "@/components/traineau-noel";
 import { Rouet } from "@/components/attente";
 import type { JourCreneaux } from "@/lib/creneaux";
 import type { PrestationPublique } from "@/lib/reservation";
@@ -414,6 +415,7 @@ export default function Reservation({
             <>
               <GuirlandeNoel />
               <EtoilesNoel />
+              <TraineauNoel />
             </>
           )}
         </div>
