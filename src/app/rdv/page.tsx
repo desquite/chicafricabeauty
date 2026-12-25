@@ -28,7 +28,15 @@ async function offreAcompte(): Promise<OffreAcompte | null> {
   };
 }
 
-export default async function PageRdv() {
-  const [prestations, acompte] = await Promise.all([prestationsEnLigne(), offreAcompte()]);
-  return <Reservation prestations={prestations} acompte={acompte} noel={enPeriodeNoel()} />;
+/** ?soin=<id> : le site vitrine ouvre directement les créneaux de ce soin. */
+export default async function PageRdv({ searchParams }: { searchParams: Promise<{ soin?: string | string[] }> }) {
+  const [prestations, acompte, { soin }] = await Promise.all([prestationsEnLigne(), offreAcompte(), searchParams]);
+  return (
+    <Reservation
+      prestations={prestations}
+      acompte={acompte}
+      noel={enPeriodeNoel()}
+      soinDemande={typeof soin === "string" ? soin : undefined}
+    />
+  );
 }

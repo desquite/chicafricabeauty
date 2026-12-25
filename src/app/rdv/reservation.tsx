@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Logo } from "@/components/logo";
 import { EtoilesNoel, GuirlandeNoel } from "@/components/noel";
 import { TraineauNoel } from "@/components/traineau-noel";
@@ -190,10 +190,13 @@ export default function Reservation({
   prestations,
   acompte,
   noel = false,
+  soinDemande,
 }: {
   prestations: PrestationPublique[];
   acompte: OffreAcompte | null;
   noel?: boolean;
+  /** Soin choisi sur le site vitrine : on ouvre ses créneaux d'emblée. */
+  soinDemande?: string;
 }) {
   const totalEtapes = acompte ? 4 : 3;
   const [etape, setEtape] = useState(0);
@@ -297,6 +300,15 @@ export default function Reservation({
     setMois((premier ?? liste[0]).date.slice(0, 7));
     if (premier) setDate(premier.date);
   }
+
+  // Une seule fois, et jamais par-dessus un acompte à reprendre, annoncé à l'accueil.
+  const soinOuvert = useRef(false);
+  useEffect(() => {
+    if (soinOuvert.current) return;
+    soinOuvert.current = true;
+    const p = prestations.find((x) => x.id === soinDemande);
+    if (p && !lireEnAttente()) queueMicrotask(() => void choisirSoin(p));
+  }, [prestations, soinDemande]);
 
   useEffect(() => {
     if (etape !== 1 || !soin) return;
