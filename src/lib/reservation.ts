@@ -1,4 +1,6 @@
 import "server-only";
+import { couvre, type Abonnement } from "@/lib/abonnements";
+import { lireGroupesSoins } from "@/lib/abonnements-lecture";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   BATTEMENT_DEFAUT,
@@ -89,7 +91,7 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
   const horizon = reglages.data?.horizon_jours ?? 60;
   const fin = ajouterJours(debut, horizon);
 
-  const [fermetures, rdvs, gardes] = await Promise.all([
+  const [fermetures, rdvs, gardes, abonnements, groupes] = await Promise.all([
     admin
       .from("fermetures")
       .select("date_debut, date_fin, heure_debut, heure_fin")
@@ -98,7 +100,7 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
     admin
       .from("rendez_vous")
       .select(
-        "date_rdv, heure_rdv, duree_min, created_at, source, acompte_requis, acompte_paye_le, soins_catalogue(duree_std)",
+        "cliente_id, soin_id, date_rdv, heure_rdv, duree_min, created_at, source, acompte_requis, acompte_paye_le, soins_catalogue(duree_std)",
       )
       .eq("statut", "prevu")
       .is("remplace_par", null)
@@ -108,6 +110,8 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
       .lte("date_rdv", fin)
       .returns<
         (RdvAcompte & {
+          cliente_id: string;
+          soin_id: string | null;
           heure_rdv: string;
           duree_min: number | null;
           soins_catalogue: { duree_std: number | null } | null;
@@ -122,10 +126,26 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
       .gte("date_rdv", debut)
       .lte("date_rdv", fin)
       .returns<{ date_rdv: string; heure_rdv: string; soins_catalogue: { duree_std: number | null } | null }[]>(),
+    admin
+      .from("abonnements")
+      .select("cliente_id, soin_id, statut, debut, duree_mois, jours_pause")
+      .eq("statut", "actif")
+      .returns<
+        Pick<Abonnement, "cliente_id" | "soin_id" | "statut" | "debut" | "duree_mois" | "jours_pause">[]
+      >(),
+    lireGroupesSoins(admin),
   ]);
 
-  const erreur = horaires.error ?? fermetures.error ?? rdvs.error ?? gardes.error;
+  const erreur =
+    horaires.error ?? fermetures.error ?? rdvs.error ?? gardes.error ?? abonnements.error;
   if (erreur) throw new Error(`Lecture des disponibilités impossible : ${erreur.message}`);
+
+  // Une séance d'abonnement est payée d'avance, sans acompte à verser : son
+  // heure est aussi ferme que celle d'un acompte versé.
+  const surAbonnement = (r: { cliente_id: string; soin_id: string | null; date_rdv: string }) =>
+    (abonnements.data ?? []).some(
+      (a) => a.cliente_id === r.cliente_id && couvre(a, r.soin_id, r.date_rdv, groupes),
+    );
 
   return calculerCreneaux({
     horaires: horaires.data ?? [],
@@ -139,7 +159,7 @@ export async function creneauxLibres(soinId: string): Promise<JourCreneaux[] | n
           date: r.date_rdv,
           debut: d,
           fin: d + (r.duree_min ?? r.soins_catalogue?.duree_std ?? 60),
-          ferme: Boolean(r.acompte_paye_le),
+          ferme: Boolean(r.acompte_paye_le) || surAbonnement(r),
         };
       }),
       ...(gardes.data ?? []).map((g) => {

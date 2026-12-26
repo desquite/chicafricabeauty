@@ -29,7 +29,7 @@ export type Occupation = {
   date: string;
   debut: number;
   fin: number;
-  /** Acompte versé : ce rendez-vous ne se libérera pas, pas de liste d'attente dessus. */
+  /** Acompte versé ou séance d'abonnement : pas de liste d'attente sur ce rendez-vous. */
   ferme?: boolean;
 };
 
@@ -134,7 +134,7 @@ export function calculerCreneaux({
           const genants = pris.filter((o) => tropProche(debut, fin, o, battement));
           if (genants.length) {
             // Heure « complet » ouverte à la liste d'attente, sauf si un des
-            // rendez-vous qui la bloquent a déjà son acompte versé.
+            // rendez-vous qui la bloquent est ferme (acompte versé, abonnement).
             if (!genants.some((o) => o.ferme)) occupes.push(versHeure(debut));
             continue;
           }
