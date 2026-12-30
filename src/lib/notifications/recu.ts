@@ -1,18 +1,19 @@
 import "server-only";
-import { adressePublique } from "@/lib/adresse";
 import { LANGUE_MODELES } from "@/lib/notifications/modeles";
 import { envoyerModeleWhatsapp } from "@/lib/notifications/whatsapp";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nomChaleureux } from "@/lib/types";
 
 /**
- * Reçu envoyé par WhatsApp après l'encaissement, avec son image en en-tête.
+ * Reçu envoyé par WhatsApp après l'encaissement.
  *
- * Modèle Meta (catégorie Utilitaire, en-tête image) :
+ * Modèle Meta (catégorie Utilitaire, texte seul) :
  *
  *   recu_facture   {{1}} prénom {{2}} n° du reçu {{3}} montant payé {{4}} jour
  *
- * L'image est servie par /api/recu/<jeton>.png, que Meta télécharge.
+ * Pas d'image : le modèle validé n'a pas d'en-tête, et Meta refuse après coup
+ * (EC_INVALID_TEMPLATE_ARGS) tout envoi qui en joint une. Pour l'image du reçu
+ * (/api/recu/<jeton>.png), il faudra un autre modèle, à en-tête image.
  */
 export async function envoyerRecuWhatsapp(
   factureId: string,
@@ -21,7 +22,7 @@ export async function envoyerRecuWhatsapp(
   const admin = createAdminClient();
   const { data: f } = await admin
     .from("factures")
-    .select("id, statut, numero_affiche, total, payee_le, jeton_public, clientes(nom_complet, prenom_usuel, telephone)")
+    .select("id, statut, numero_affiche, total, payee_le, clientes(nom_complet, prenom_usuel, telephone)")
     .eq("id", factureId)
     .maybeSingle<{
       id: string;
@@ -29,7 +30,6 @@ export async function envoyerRecuWhatsapp(
       numero_affiche: string | null;
       total: number;
       payee_le: string | null;
-      jeton_public: string;
       clientes: { nom_complet: string; prenom_usuel: string | null; telephone: string } | null;
     }>();
   if (!f || f.statut !== "payee") return { ok: false, detail: "facture non encaissée" };
@@ -48,7 +48,6 @@ export async function envoyerRecuWhatsapp(
     if (deja?.length) return { ok: true, detail: "déjà envoyé" };
   }
 
-  const image = `${await adressePublique()}/api/recu/${f.jeton_public}.png`;
   const date = new Date(f.payee_le ?? Date.now()).toLocaleDateString("fr-FR", {
     day: "numeric",
     month: "long",
@@ -59,7 +58,6 @@ export async function envoyerRecuWhatsapp(
     "recu_facture",
     [nomChaleureux(f.clientes), f.numero_affiche ?? "", f.total.toLocaleString("fr-FR"), date],
     LANGUE_MODELES,
-    image,
   );
   await admin.from("notifications_envoyees").insert({
     type: "recu_facture",
