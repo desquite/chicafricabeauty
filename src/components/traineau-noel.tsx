@@ -1,38 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePassage } from "./passage";
 
-// Le traîneau du Père Noël traverse le haut de l'écran : une première fois
-// quelques secondes après l'arrivée, puis une fois toutes les 3 minutes.
-// Rien ne passe si la cliente a demandé à réduire les animations.
+// Le traîneau du Père Noël traverse le haut de l'écran.
 
-const PREMIER_PASSAGE_MS = 5_000;
-const INTERVALLE_MS = 3 * 60_000;
 const DUREE_MS = 7_000;
 
 export function TraineauNoel() {
-  // Numéro du passage en cours (0 = aucun) : il sert de clé pour relancer l'animation.
-  const [passage, setPassage] = useState(0);
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let n = 0;
-    let fin: ReturnType<typeof setTimeout> | undefined;
-    const lancer = () => {
-      n += 1;
-      setPassage(n);
-      clearTimeout(fin);
-      fin = setTimeout(() => setPassage(0), DUREE_MS);
-    };
-    const premier = setTimeout(lancer, PREMIER_PASSAGE_MS);
-    const suivants = setInterval(lancer, INTERVALLE_MS);
-    return () => {
-      clearTimeout(premier);
-      clearInterval(suivants);
-      clearTimeout(fin);
-    };
-  }, []);
-
+  const passage = usePassage(DUREE_MS);
   if (!passage) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 top-16 z-30 h-24 overflow-hidden" aria-hidden="true">

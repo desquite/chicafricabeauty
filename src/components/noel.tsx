@@ -1,13 +1,6 @@
 // Décor des fêtes pour les pages publiques (RDV, boutique) :
 // guirlande dorée et étoiles qui scintillent, aux couleurs de l'institut.
-// Il s'affiche du 1er décembre au 6 janvier, puis disparaît tout seul.
-
-/** Vrai du 1er décembre au 6 janvier inclus (heure d'Abidjan = UTC). */
-export function enPeriodeNoel(maintenant: Date = new Date()): boolean {
-  const mois = maintenant.getUTCMonth();
-  const jour = maintenant.getUTCDate();
-  return mois === 11 || (mois === 0 && jour <= 6);
-}
+// La période est fixée dans fetes.ts.
 
 const BOULES = ["#c89b3c", "#a8603f", "#b3262e", "#d9b45f", "#7a3b2e", "#b3262e"];
 

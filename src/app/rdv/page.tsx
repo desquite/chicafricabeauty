@@ -1,7 +1,7 @@
 import { codeUssdOrange, paiementConfigure } from "@/lib/afribapay";
 import { prestationsEnLigne } from "@/lib/reservation";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enPeriodeNoel } from "@/components/noel";
+import { feteDuMoment } from "@/components/fetes";
 import Reservation, { type OffreAcompte } from "./reservation";
 
 // Prix, promotions et prestations changent quand la gérante les modifie :
@@ -35,7 +35,7 @@ export default async function PageRdv({ searchParams }: { searchParams: Promise<
     <Reservation
       prestations={prestations}
       acompte={acompte}
-      noel={enPeriodeNoel()}
+      fete={feteDuMoment()}
       soinDemande={typeof soin === "string" ? soin : undefined}
     />
   );
